@@ -3,6 +3,10 @@ import json
 import hmac
 import logging
 import psycopg2
+import boto3
+from boto3.dynamodb.conditions import Key
+from decimal import Decimal
+from datetime import timezone
 
 from datetime import datetime
 from contextlib import closing
@@ -18,6 +22,95 @@ def response(status, data):
         },
         "body": json.dumps(data, default=str)
     }
+
+
+def decimal_value(value):
+    if isinstance(value, Decimal):
+        return float(value)
+    raise TypeError("Unsupported value")
+
+
+def dynamodb_history(sensor_id, params, limit):
+    table = boto3.resource("dynamodb").Table(
+        os.environ["DYNAMODB_TABLE"]
+    )
+
+    condition = Key("sensor_id").eq(sensor_id)
+
+    def normalize(value):
+        return datetime.fromisoformat(
+            value.replace("Z", "+00:00")
+        ).astimezone(timezone.utc).isoformat(
+            timespec="microseconds"
+        )
+
+    if "from" in params and "to" in params:
+        condition &= Key("measured_at").between(
+            normalize(params["from"]),
+            normalize(params["to"])
+        )
+    elif "from" in params:
+        condition &= Key("measured_at").gte(
+            normalize(params["from"])
+        )
+    elif "to" in params:
+        condition &= Key("measured_at").lte(
+            normalize(params["to"])
+        )
+
+    options = {
+        "KeyConditionExpression": condition,
+        "ScanIndexForward": False,
+        "Limit": limit
+    }
+
+    items = []
+
+    while len(items) < limit:
+        options["Limit"] = limit - len(items)
+        result = table.query(**options)
+        items.extend(result.get("Items", []))
+
+        if "LastEvaluatedKey" not in result:
+            break
+
+        options["ExclusiveStartKey"] = result["LastEvaluatedKey"]
+
+    return json.loads(
+        json.dumps(items, default=decimal_value)
+    )
+
+
+def add_image_urls(items):
+    s3 = boto3.client(
+        "s3",
+        region_name="eu-north-1",
+        endpoint_url="https://s3.eu-north-1.amazonaws.com",
+        config=boto3.session.Config(
+            signature_version="s3v4",
+            s3={"addressing_style": "virtual"}
+        )
+    )
+
+    for item in items:
+        if item.get("sensor_type") == "camera":
+            key = item.get("object_key")
+
+            if key and key.startswith(
+                f'camera/{item["sensor_id"]}/'
+            ):
+                item["image_url"] = s3.generate_presigned_url(
+                    "get_object",
+                    Params={
+                        "Bucket": os.environ["CAMERA_BUCKET"],
+                        "Key": key
+                    },
+                    ExpiresIn=300
+                )
+
+                item["url_expires_in"] = 300
+
+    return items
 
 
 def handler(event, context):
@@ -68,6 +161,23 @@ def handler(event, context):
             "error": "Invalid query parameters"
         })
 
+    source = params.get("source", "postgres")
+
+    if source not in ("postgres", "dynamodb"):
+        return response(400, {"error": "Invalid source"})
+
+    if source == "dynamodb":
+        try:
+            return response(
+                200,
+                add_image_urls(dynamodb_history(sensor_id, params, limit))
+            )
+        except Exception:
+            logger.exception("DynamoDB query failed")
+            return response(500, {
+                "error": "Database query failed"
+            })
+
     try:
         with closing(psycopg2.connect(
             host=os.environ["DB_HOST"],
@@ -88,7 +198,7 @@ def handler(event, context):
                 cur.execute(query, values)
                 rows = [row[0] for row in cur.fetchall()]
 
-        return response(200, rows)
+        return response(200, add_image_urls(rows))
 
     except Exception:
         logger.exception("History query failed")

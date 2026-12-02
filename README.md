@@ -74,3 +74,14 @@ terraform destroy
 
 Видалення ресурсів дозволяє уникнути
 подальших витрат на інфраструктуру AWS.
+
+## Бонусні завдання
+
+- Dead Letter Queue.
+- Amazon DynamoDB.
+- Amazon S3 та емулятор камери.
+- Presigned PUT та GET URL.
+
+Запуск камери з папки emulator: python3 camera.py --count 3
+
+[Документація бонусних завдань](docs/BONUS.md)

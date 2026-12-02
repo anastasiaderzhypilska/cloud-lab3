@@ -13,7 +13,8 @@ API_KEY = os.environ["API_KEY"]
 SENSOR_TYPES = {
     "temperature",
     "humidity",
-    "illuminance"
+    "illuminance",
+    "camera"
 }
 
 
@@ -60,6 +61,26 @@ def validate(data):
 
     if not is_number(data["value"]):
         raise ValueError("Invalid value")
+
+    if data["sensor_type"] == "camera":
+        key = data.get("object_key")
+        size = data["value"]
+
+        if not isinstance(key, str) or not key.startswith(
+            f'camera/{data["sensor_id"]}/'
+        ):
+            raise ValueError("Invalid object_key")
+
+        if type(size) is not int or not 1 <= size <= 1048576:
+            raise ValueError("Invalid image size")
+
+        if data["unit"] != "bytes":
+            raise ValueError("Invalid camera unit")
+
+        if data.get("content_type") not in (
+            "image/jpeg", "image/png"
+        ):
+            raise ValueError("Invalid content type")
 
     location = data["location"]
 

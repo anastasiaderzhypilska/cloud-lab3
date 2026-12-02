@@ -30,15 +30,21 @@ resource "aws_lambda_function" "history" {
 
   environment {
     variables = {
-      DB_HOST     = aws_db_instance.main.address
-      DB_NAME     = aws_db_instance.main.db_name
-      DB_USER     = aws_db_instance.main.username
-      DB_PASSWORD = random_password.database.result
-      API_KEY     = random_password.api_key.result
+      CAMERA_BUCKET  = aws_s3_bucket.camera.bucket
+      DYNAMODB_TABLE = aws_dynamodb_table.measurements.name
+      DB_HOST        = aws_db_instance.main.address
+      DB_NAME        = aws_db_instance.main.db_name
+      DB_USER        = aws_db_instance.main.username
+      DB_PASSWORD    = random_password.database.result
+      API_KEY        = random_password.api_key.result
     }
   }
 
   depends_on = [
+    aws_iam_role_policy.history_s3,
+    aws_vpc_endpoint.s3,
+    aws_iam_role_policy.processing_dynamodb,
+    aws_vpc_endpoint.dynamodb,
     aws_iam_role_policy_attachment.processing_vpc,
     aws_cloudwatch_log_group.history
   ]

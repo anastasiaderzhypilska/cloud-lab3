@@ -2,12 +2,31 @@ import os
 import json
 import logging
 import psycopg2
+import boto3
+from decimal import Decimal
+from datetime import datetime, timezone
 
 from pathlib import Path
 from processor import process_measurement
 
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
+
+dynamodb = boto3.resource("dynamodb")
+
+def save_raw(data):
+    table = dynamodb.Table(os.environ["DYNAMODB_TABLE"])
+    item = json.loads(
+        json.dumps(data),
+        parse_float=Decimal
+    )
+    item["measured_at"] = datetime.fromisoformat(
+        item["measured_at"].replace("Z", "+00:00")
+    ).astimezone(timezone.utc).isoformat(
+        timespec="microseconds"
+    )
+    table.put_item(Item=item)
+
 
 
 def connect():
@@ -75,6 +94,7 @@ def handler(event, context):
 
                 conn.commit()
 
+                save_raw(data)
                 logger.info(
                     "Measurement %s: %s",
                     result["measurement_id"],

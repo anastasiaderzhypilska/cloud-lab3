@@ -35,6 +35,16 @@ def process_measurement(data):
 
         result["anomaly"] = value < 100
 
+    elif sensor_type == "camera":
+        if not 1 <= value <= 1048576:
+            raise ValueError("Invalid image size")
+
+        if not data.get("object_key"):
+            raise ValueError("Missing object key")
+
+        result["size_bytes"] = int(value)
+        result["anomaly"] = False
+
     else:
         raise ValueError("Unknown sensor type")
 

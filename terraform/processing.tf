@@ -82,14 +82,17 @@ resource "aws_lambda_function" "processing" {
 
   environment {
     variables = {
-      DB_HOST     = aws_db_instance.main.address
-      DB_NAME     = aws_db_instance.main.db_name
-      DB_USER     = aws_db_instance.main.username
-      DB_PASSWORD = random_password.database.result
+      DYNAMODB_TABLE = aws_dynamodb_table.measurements.name
+      DB_HOST        = aws_db_instance.main.address
+      DB_NAME        = aws_db_instance.main.db_name
+      DB_USER        = aws_db_instance.main.username
+      DB_PASSWORD    = random_password.database.result
     }
   }
 
   depends_on = [
+    aws_iam_role_policy.processing_dynamodb,
+    aws_vpc_endpoint.dynamodb,
     aws_iam_role_policy_attachment.processing_vpc,
     aws_iam_role_policy.processing_sqs,
     aws_cloudwatch_log_group.processing,
