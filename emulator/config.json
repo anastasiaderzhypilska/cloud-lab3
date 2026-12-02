@@ -1,0 +1,33 @@
+{
+  "endpoint": "http://localhost:8080/measurements",
+  "sensors": [
+    {
+      "sensor_id": "temp-001",
+      "sensor_type": "temperature",
+      "unit": "C",
+      "interval_ms": 100,
+      "min": 15,
+      "max": 35
+    },
+    {
+      "sensor_id": "hum-001",
+      "sensor_type": "humidity",
+      "unit": "%",
+      "interval_ms": 80,
+      "min": 30,
+      "max": 90
+    },
+    {
+      "sensor_id": "light-001",
+      "sensor_type": "illuminance",
+      "unit": "lux",
+      "interval_ms": 50,
+      "min": 0,
+      "max": 1000
+    }
+  ],
+  "location": {
+    "lat": 49.8397,
+    "lon": 24.0297
+  }
+}

@@ -1,0 +1,11 @@
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+.env
+.venv/
+__pycache__/
+*.pyc
+*.zip
+.DS_Store
+functions/layers/postgres/python/

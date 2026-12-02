@@ -1,0 +1,122 @@
+import json
+import os
+import math
+import hmac
+import boto3
+from datetime import datetime, timedelta
+
+sqs = boto3.client("sqs")
+
+QUEUE_URL = os.environ["QUEUE_URL"]
+API_KEY = os.environ["API_KEY"]
+
+SENSOR_TYPES = {
+    "temperature",
+    "humidity",
+    "illuminance"
+}
+
+
+def response(status, data):
+    return {
+        "statusCode": status,
+        "headers": {
+            "Content-Type": "application/json"
+        },
+        "body": json.dumps(data)
+    }
+
+
+def is_number(value):
+    return (
+        type(value) in (int, float)
+        and math.isfinite(value)
+    )
+
+
+def validate(data):
+    required = [
+        "sensor_id",
+        "sensor_type",
+        "value",
+        "unit",
+        "location",
+        "measured_at"
+    ]
+
+    if not isinstance(data, dict):
+        raise ValueError("JSON object required")
+
+    for field in required:
+        if field not in data:
+            raise ValueError("Missing field: " + field)
+
+    for field in ("sensor_id", "sensor_type", "unit"):
+        if not isinstance(data[field], str) or not data[field].strip():
+            raise ValueError("Invalid field: " + field)
+
+    if data["sensor_type"] not in SENSOR_TYPES:
+        raise ValueError("Invalid sensor_type")
+
+    if not is_number(data["value"]):
+        raise ValueError("Invalid value")
+
+    location = data["location"]
+
+    if not isinstance(location, dict):
+        raise ValueError("Invalid location")
+
+    lat = location.get("lat")
+    lon = location.get("lon")
+
+    if not is_number(lat) or not -90 <= lat <= 90:
+        raise ValueError("Invalid latitude")
+
+    if not is_number(lon) or not -180 <= lon <= 180:
+        raise ValueError("Invalid longitude")
+
+    if not isinstance(data["measured_at"], str):
+        raise ValueError("Invalid measured_at")
+
+    try:
+        timestamp = datetime.fromisoformat(
+            data["measured_at"].replace("Z", "+00:00")
+        )
+    except ValueError:
+        raise ValueError("Invalid ISO 8601 timestamp")
+
+    if timestamp.utcoffset() != timedelta(0):
+        raise ValueError("Timestamp must be UTC")
+
+
+def handler(event, context):
+    headers = {
+        k.lower(): v
+        for k, v in (event.get("headers") or {}).items()
+    }
+
+    if not hmac.compare_digest(
+        headers.get("x-api-key", ""), API_KEY
+    ):
+        return response(403, {
+            "error": "Invalid API key"
+        })
+
+    try:
+        data = json.loads(event.get("body") or "{}")
+        validate(data)
+
+    except (ValueError, TypeError) as error:
+        return response(400, {
+            "error": str(error)
+        })
+
+    result = sqs.send_message(
+        QueueUrl=QUEUE_URL,
+        MessageBody=json.dumps(data)
+    )
+
+    return response(202, {
+        "message_id": result["MessageId"],
+        "status": "accepted"
+    })
