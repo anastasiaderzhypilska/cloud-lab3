@@ -15,6 +15,8 @@
 - Amazon SQS
 - Amazon RDS PostgreSQL
 - Amazon CloudWatch
+- Amazon DynamoDB
+- Amazon S3
 
 ## Структура проєкту
 
@@ -64,6 +66,9 @@ python3 main.py --duration 300
 - [Обробка даних](docs/PROCESSING.md)
 - [Збереження даних](docs/DATA.md)
 - [Емулятор](emulator/README.md)
+- [Dead Letter Queue](docs/DLQ.md)
+- [DynamoDB](docs/NOSQL.md)
+- [Amazon S3 та камера](docs/BLOB.md)
 
 ## Видалення ресурсів
 

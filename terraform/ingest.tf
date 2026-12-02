@@ -29,14 +29,16 @@ resource "aws_lambda_function" "ingest" {
 
   environment {
     variables = {
-      QUEUE_URL = aws_sqs_queue.measurements.url
-      API_KEY   = random_password.api_key.result
+      QUEUE_URL     = aws_sqs_queue.measurements.url
+      API_KEY       = random_password.api_key.result
+      CAMERA_BUCKET = aws_s3_bucket.camera.bucket
     }
   }
 
   depends_on = [
     aws_iam_role_policy_attachment.ingest_logs,
     aws_iam_role_policy.ingest_sqs,
+    aws_iam_role_policy.ingest_s3,
     aws_cloudwatch_log_group.ingest
   ]
 }

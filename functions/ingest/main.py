@@ -3,9 +3,12 @@ import os
 import math
 import hmac
 import boto3
+from botocore.exceptions import ClientError
 from datetime import datetime, timedelta
 
 sqs = boto3.client("sqs")
+s3 = boto3.client("s3")
+CAMERA_BUCKET = os.environ["CAMERA_BUCKET"]
 
 QUEUE_URL = os.environ["QUEUE_URL"]
 API_KEY = os.environ["API_KEY"]
@@ -110,6 +113,25 @@ def validate(data):
         raise ValueError("Timestamp must be UTC")
 
 
+def verify_image(data):
+    try:
+        metadata = s3.head_object(
+            Bucket=CAMERA_BUCKET,
+            Key=data["object_key"]
+        )
+    except ClientError as error:
+        code = error.response["Error"]["Code"]
+        if code in ("404", "403", "NoSuchKey", "NotFound"):
+            raise ValueError("Image is missing or inaccessible in S3")
+        raise
+
+    if metadata["ContentLength"] != data["value"]:
+        raise ValueError("Image size mismatch")
+
+    if metadata.get("ContentType") != data["content_type"]:
+        raise ValueError("Image content type mismatch")
+
+
 def handler(event, context):
     headers = {
         k.lower(): v
@@ -126,6 +148,8 @@ def handler(event, context):
     try:
         data = json.loads(event.get("body") or "{}")
         validate(data)
+        if data["sensor_type"] == "camera":
+            verify_image(data)
 
     except (ValueError, TypeError) as error:
         return response(400, {

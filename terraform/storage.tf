@@ -36,3 +36,16 @@ resource "aws_iam_role_policy" "history_s3" {
     }]
   })
 }
+
+resource "aws_iam_role_policy" "ingest_s3" {
+  name = "cloud-lab3-ingest-s3"
+  role = aws_iam_role.ingest.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = ["s3:GetObject"]
+      Resource = "${aws_s3_bucket.camera.arn}/camera/*"
+    }]
+  })
+}

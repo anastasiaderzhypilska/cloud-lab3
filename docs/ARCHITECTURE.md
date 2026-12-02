@@ -15,6 +15,13 @@ flowchart TD
     B --> H[Lambda History]
     H --> F
     D --> I[Dead Letter Queue]
+    E --> J[(DynamoDB)]
+    H --> J
+    K[Camera Emulator] --> B
+    B --> L[Lambda Presigned]
+    L -->|PUT URL| K
+    K -->|Upload image| M[(Amazon S3)]
+    H -.->|Presigned GET URL| G
 ```
 
 ## Компоненти системи
@@ -36,3 +43,14 @@ API захищене ключем x-api-key.
 Доступ обмежено Security Groups.
 
 Регіон AWS: eu-north-1.
+
+## Додаткові компоненти
+
+- DynamoDB — збереження сирих вимірювань.
+- Amazon S3 — приватне сховище зображень.
+- Lambda Presigned — генерація підписаних URL.
+- Camera Emulator — генерація та завантаження зображень.
+- VPC Gateway Endpoints — доступ до DynamoDB та S3.
+
+Одна Processing Lambda обробляє всі типи датчиків.
+Це дозволяє використовувати спільну чергу, правила обробки та механізм повторних спроб.
